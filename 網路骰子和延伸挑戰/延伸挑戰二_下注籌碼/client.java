@@ -1,4 +1,4 @@
-package 網路骰子和延伸挑戰.延伸挑戰二_下注籌碼
+package 網路骰子和延伸挑戰.延伸挑戰二_下注籌碼;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
@@ -9,12 +9,14 @@ public class client extends JFrame {
     private DicePanel[] dice = new DicePanel[4];  // 0,1 玩家; 2,3 莊家
     private JLabel lblMsg = new JLabel("按「擲骰子」開始", JLabel.CENTER);
     private JLabel lblScore = new JLabel("勝0 敗0 和0", JLabel.CENTER);
+    private JLabel lblChips= new JLabel("籌碼：100", JLabel.CENTER);
+    private JSpinner jBet=new JSpinner(new SpinnerNumberModel(10,1,100,1));
     private JButton btnRoll = new JButton("擲骰子");
     private int win, lose, tie;
     private BufferedReader in;
     private PrintWriter out;
 
-    public Ch18_11(String host) throws IOException {
+    public client(String host) throws IOException {
         super("網路骰子對戰");
         Socket s = new Socket(host, 2525);            // 連上伺服器
         in = new BufferedReader(
@@ -34,10 +36,12 @@ public class client extends JFrame {
         board.add(dice[3] = new DicePanel(red));
 
         lblMsg.setFont(new Font(Font.DIALOG, Font.BOLD, 20));
-        JPanel bottom = new JPanel(new GridLayout(3, 1, 5, 5));
+        JPanel bottom = new JPanel(new GridLayout(5, 1, 5, 5));
         bottom.setBorder(BorderFactory.createEmptyBorder(0, 15, 15, 15));
         bottom.add(lblMsg);
         bottom.add(lblScore);
+        bottom.add(lblChips);
+        bottom.add(jBet);
         bottom.add(btnRoll);
         add(board, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
@@ -54,15 +58,25 @@ public class client extends JFrame {
     }
 
     private void roll() {
+        int bet=(Integer)jBet.getValue();
         btnRoll.setEnabled(false);
+        jBet.setEnabled(false);
         new SwingWorker<String, Void>() {
             protected String doInBackground() throws Exception {
-                out.println("ROLL");                  // 送出擲骰請求
+                out.println("ROLL " + bet);                  // 送出擲骰請求
                 return in.readLine();                 // 等候伺服器回應
             }
             protected void done() {
                 try {
-                    animate(get().split(","));
+                    String[] r=get().split(",");
+                    if(r[0].equals("ERROR")){
+                        lblMsg.setText(r[1]+" 請重新下注");
+                        btnRoll.setEnabled(true);
+                        jBet.setEnabled(true);
+                    }
+                    else{
+                        animate(r);
+                    }
                 } catch (Exception ex) {
                     lblMsg.setText("與伺服器的連線中斷");
                 }
@@ -84,6 +98,7 @@ public class client extends JFrame {
     }
 
     private void showResult(String[] r) {
+        int chips=Integer.parseInt(r[5]);
         for (int i = 0; i < 4; i++)
             dice[i].setValue(Integer.parseInt(r[i]));
         int p = dice[0].getValue() + dice[1].getValue();
@@ -94,17 +109,30 @@ public class client extends JFrame {
         else                          { tie++;  msg = "平手！"; }
         lblMsg.setText(msg + " " + p + " : " + d);
         lblScore.setText("勝" + win + " 敗" + lose + " 和" + tie);
+        lblChips.setText("籌碼： "+chips);
+       
+        if(chips==0){
+            lblMsg.setText("沒有籌碼，遊戲結束");
+        }
+        else{
+        SpinnerNumberModel model=(SpinnerNumberModel)jBet.getModel();
+        model.setMaximum(chips);
+        if((Integer)jBet.getValue()>chips){
+            jBet.setValue(chips);
+        }
         btnRoll.setEnabled(true);
+        jBet.setEnabled(true);
+        }
     }
 
     public static void main(String[] args) {
         String host = (args.length > 0) ? args[0] : "127.0.0.1";
         SwingUtilities.invokeLater(() -> {
             try {
-                new Ch18_11(host).setVisible(true);
+                new client(host).setVisible(true);
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(null,
-                        "無法連線，請先執行 Ch18_10 伺服器");
+                        "無法連線，請先執行伺服器");
             }
         });
     }
