@@ -1,4 +1,4 @@
-package 網路骰子和延伸挑戰.延伸挑戰二_下注籌碼
+package 網路骰子和延伸挑戰.延伸挑戰二_下注籌碼;
 import java.io.*;
 import java.net.*;
 import java.util.Random;
@@ -16,21 +16,49 @@ public class server {
 
     static void serve(Socket s) {
         Random rnd = new Random();
+        int chips=100;
         try (BufferedReader in = new BufferedReader(
                  new InputStreamReader(s.getInputStream(), "UTF-8"));
              PrintWriter out = new PrintWriter(new OutputStreamWriter(
                  s.getOutputStream(), "UTF-8"), true)) {
             String cmd;
             while ((cmd = in.readLine()) != null) {   // 讀取玩家指令
-                if (cmd.equals("ROLL")) {
+                String[] parts=cmd.split(" ");
+                String msg;
+                int bet;
+                if (parts[0].equals("ROLL")) {
+                    if (parts.length!=2){
+                        msg="ERROR,請輸入籌碼";
+                        out.println(msg);
+                        continue;
+                    }
+                    try{
+                        bet=Integer.parseInt(parts[1]);
+                    }
+                    catch(NumberFormatException e){
+                    msg="ERROR,不是數字";
+                    out.println(msg);
+                    continue;
+                    }
+                    if (bet<=0 || bet>chips){
+                        msg="ERROR,下注籌碼不合法或不夠";
+                        out.println(msg);
+                        continue;
+                    }
+                    
                     int p1 = roll(rnd), p2 = roll(rnd);   // 玩家兩顆
                     int d1 = roll(rnd), d2 = roll(rnd);   // 莊家兩顆
                     int p = p1 + p2, d = d1 + d2;
-                    String r = (p > d) ? "WIN" : (p < d) ? "LOSE" : "TIE";
+                    String result = (p > d) ? "WIN" : (p < d) ? "LOSE" : "TIE";
+                    chips=updateChips(result,bet,chips);
                     out.println(p1 + "," + p2 + "," + d1 + "," + d2
-                                + "," + r);       // 例: 3,5,2,4,WIN
-                } else if (cmd.equals("BYE")) {
+                                + "," + result + ","+chips);       // 例: 3,5,2,4,WIN,chips
+                } else if (parts[0].equals("BYE")) {
                     break;
+                }
+                else{
+                    msg="ERROR,未知指令";
+                    out.println(msg);
                 }
             }
         } catch (IOException e) {
@@ -40,4 +68,13 @@ public class server {
     }
 
     static int roll(Random rnd) { return rnd.nextInt(6) + 1; }   // 1~6 點
+    private static int updateChips(String result,int bet,int chips){
+        if(result.equals("WIN")){
+            chips+=bet;
+        }
+        else if(result.equals("LOSE")){
+            chips-=bet;
+        }
+        return chips;
+    }
 }
